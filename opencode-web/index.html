@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="scroll-smooth">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="OpenCode 是开源的 AI 编程代理：内置免费模型，或接入 Claude、GPT、Gemini 等 75+ 供应商，在终端、桌面与 IDE 中帮你写代码。" />
+<meta name="theme-color" content="#0b0b0d" />
+<title>OpenCode | The open source AI coding agent</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230066ff'/%3E%3Cpath d='M9 22V10h4v12H9zm5-12h4v12h-4V10zm5 0h4v12h-4V10z' fill='%23fff'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@400..700&display=swap" rel="stylesheet" />
+<script>document.documentElement.classList.add('js');</script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --font-sans:'Geist','PingFang SC','Hiragino Sans GB','Microsoft YaHei UI','Microsoft YaHei',system-ui,-apple-system,sans-serif;
+  --font-mono:'Geist Mono','JetBrains Mono','Cascadia Code','SF Mono',Consolas,monospace;
+  --bg:#fafafa;--bg-alt:#f0f0f2;--text:#161618;--text-2:#6e6e73;--text-3:#a1a1a6;
+  --accent:#0066ff;--accent-2:#5e9bff;--accent-strong:#2997ff;--accent-glow:rgba(0,102,255,.14);
+  --surface:#ffffff;--border:rgba(0,0,0,.07);--border-2:rgba(0,0,0,.14);
+  --nav-blur:rgba(255,255,255,.75);
+  --r-card:18px;--r-panel:28px;--r-sm:12px;--r-pill:999px;
+  --max-w:1200px;--gutter:32px;--section-gap:150px;
+  --term:#0d1117;--term-2:#161b22;--term-line:#21262d;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#08080a;--bg-alt:#0e0e11;--text:#f2f2f4;--text-2:#9b9ba1;--text-3:#5f5f66;
+    --surface:#121215;--border:rgba(255,255,255,.09);--border-2:rgba(255,255,255,.16);
+    --nav-blur:rgba(8,8,10,.72);--accent-glow:rgba(0,153,255,.2);}
+}
+html{font-family:var(--font-sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;color:var(--text);background:var(--bg);line-height:1.5;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit}
+::selection{background:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+section[id]{scroll-margin-top:60px}
+.mx-auto{margin-left:auto;margin-right:auto}
+.max-w{max-width:var(--max-w)}
+.px-gutter{padding-left:var(--gutter);padding-right:var(--gutter)}
+
+/* ============ Boot 开机序列 ============ */
+.boot{
+  position:fixed;inset:0;z-index:1000;background:#07090c;color:#c9d1d9;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  transition:transform .75s cubic-bezier(.83,0,.17,1),opacity .75s;
+}
+.boot.exit{transform:translateY(-101%);opacity:.4}
+.boot.hidden{display:none}
+.boot-inner{width:min(560px,86vw);font-family:var(--font-mono);font-size:13.5px;line-height:2}
+.bl-line{opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;white-space:pre-wrap}
+.bl-line.shown{opacity:1;transform:none}
+.bl-p{color:#79c0ff}
+.bl-ok{color:#7ee787}
+.bl-dim{color:#8b949e}
+.bl-cursor{display:inline-block;width:8px;height:15px;background:#58a6ff;vertical-align:text-bottom;animation:tblink .8s step-end infinite;margin-left:2px}
+@keyframes tblink{50%{opacity:0}}
+.boot .boot-hint{position:absolute;bottom:34px;left:0;right:0;text-align:center;font-family:var(--font-mono);font-size:11px;color:#4b545c;letter-spacing:.14em;text-transform:uppercase}
+
+/* ============ 滚动进度条 ============ */
+.progress{position:fixed;top:0;left:0;right:0;height:2px;z-index:200;pointer-events:none;transform:scaleX(0);transform-origin:0 50%;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+@supports (animation-timeline: scroll()){
+  .progress{animation:progGrow linear both;animation-timeline:scroll(root)}
+}
+@keyframes progGrow{to{transform:scaleX(1)}}
+
+/* ============ Nav ============ */
+.nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;height:54px;display:flex;align-items:center;
+  background:var(--nav-blur);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:1px solid transparent;transition:box-shadow .3s,border-color .3s;
+}
+.nav.scrolled{border-bottom-color:var(--border);box-shadow:0 10px 32px rgba(0,0,0,.07)}
+.nav-inner{width:100%;max-width:var(--max-w);margin:0 auto;padding:0 var(--gutter);display:flex;align-items:center;justify-content:space-between}
+.nav-brand{display:flex;align-items:center;gap:8px;font-weight:650;font-size:14px;letter-spacing:-0.01em;user-select:none}
+.nav-brand svg{width:24px;height:24px}
+.nav-links{display:flex;align-items:center;gap:30px;font-size:13px;font-weight:500;color:var(--text-2)}
+.nav-links a{transition:color .25s;position:relative}
+.nav-links a:hover{color:var(--text)}
+.nav-links a::after{content:'';position:absolute;bottom:-4px;left:0;width:0;height:1.5px;background:var(--text);transition:width .3s cubic-bezier(.22,1,.36,1);border-radius:1px}
+.nav-links a:hover::after{width:100%}
+.nav-cta{
+  display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:5px 16px;
+  border-radius:var(--r-pill);background:var(--accent);color:#fff;transition:transform .25s cubic-bezier(.22,1,.36,1),box-shadow .25s;
+  box-shadow:0 1px 2px rgba(0,0,0,.06),0 0 0 0 var(--accent-glow);
+}
+.nav-cta:hover{transform:translateY(-1px);box-shadow:0 2px 10px rgba(0,0,0,.08),0 0 0 4px var(--accent-glow)}
+.nav-cta:active{transform:scale(.97)}
+.nav-toggle{display:none;background:none;border:none;color:var(--text);cursor:pointer;padding:4px}
+.nav-toggle svg{width:22px;height:22px}
+@media(max-width:860px){
+  .nav-links{display:none}
+  .nav-links.m-open{display:flex;flex-direction:column;position:absolute;top:54px;left:0;right:0;background:var(--bg);padding:20px var(--gutter);gap:20px;align-items:flex-start;border-bottom:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.08)}
+  .nav-toggle{display:block}
+}
+
+/* ============ Grain ============ */
+.grain-overlay{position:fixed;inset:0;z-index:999;pointer-events:none;opacity:.022;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");background-size:200px}
+
+/* ============ Hero ============ */
+.hero{min-height:100dvh;display:flex;align-items:center;position:relative;padding:130px 0 60px;overflow:clip}
+.hero-bg{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(1000px 640px at 82% -180px,var(--accent-glow),transparent 70%),
+             radial-gradient(760px 560px at -10% 110%,rgba(0,102,255,.05),transparent 70%);
+}
+#heroNet{position:absolute;inset:0;width:100%;height:100%}
+.spot{
+  position:absolute;top:0;left:0;width:640px;height:640px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(0,102,255,.09),transparent 62%);
+  transform:translate3d(-999px,-999px,0);will-change:transform;
+}
+.watermark{
+  position:absolute;bottom:-5vw;left:50%;pointer-events:none;white-space:nowrap;
+  font-size:clamp(130px,21vw,330px);font-weight:900;letter-spacing:-.045em;line-height:1;
+  color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--text) 7%,transparent);
+  transform:translateX(-50%);
+}
+@supports (animation-timeline: view()){
+  .watermark{animation:wmFloat linear both;animation-timeline:view();animation-range:exit 0% exit 100%}
+}
+@keyframes wmFloat{to{transform:translate(-50%,-90px)}}
+.hero-grid{display:grid;grid-template-columns:1.04fr .96fr;gap:64px;align-items:center;position:relative;z-index:2;width:100%}
+.hero-tag{
+  display:inline-flex;align-items:center;gap:7px;
+  font-size:12px;font-weight:600;letter-spacing:.02em;
+  color:var(--accent);margin-bottom:28px;border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);
+  padding:6px 16px;border-radius:var(--r-pill);transition:background .25s,border-color .25s;background:color-mix(in srgb,var(--accent) 5%,transparent);
+}
+.hero-tag:hover{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.hero-tag .new-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 var(--accent-glow);animation:dotPulse 2.4s ease-out infinite}
+@keyframes dotPulse{0%{box-shadow:0 0 0 0 var(--accent-glow)}70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.hero-title{font-size:clamp(48px,6.6vw,92px);font-weight:700;letter-spacing:-0.03em;line-height:1.02;margin-bottom:24px;text-align:left}
+.hero-title .word{display:inline-block}
+.hero-title .grad{background:linear-gradient(100deg,var(--accent) 10%,var(--accent-2) 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.js .ready .hero-title .word{opacity:0;animation:wordIn .9s cubic-bezier(.16,1,.3,1) forwards;animation-delay:calc(.35s + var(--i)*85ms)}
+@keyframes wordIn{from{opacity:0;transform:translateY(46px) rotate(2deg)}to{opacity:1;transform:none}}
+.hero-sub{font-size:clamp(16px,2vw,19px);font-weight:400;color:var(--text-2);line-height:1.65;max-width:520px;margin-bottom:36px;text-align:left}
+.js .ready [data-hero]{opacity:0;animation:heroIn .9s cubic-bezier(.16,1,.3,1) forwards;animation-delay:var(--d,0s)}
+@keyframes heroIn{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+.hero-actions{display:flex;align-items:center;gap:14px;margin-bottom:30px;flex-wrap:wrap}
+.btn-primary{
+  display:inline-flex;align-items:center;gap:9px;font-size:16px;font-weight:600;padding:13px 30px;position:relative;
+  border-radius:var(--r-pill);background:var(--accent);color:#fff;border:none;cursor:pointer;
+  transition:transform .3s cubic-bezier(.22,1,.36,1),box-shadow .3s;
+  box-shadow:0 1px 3px rgba(0,0,0,.08),0 8px 28px var(--accent-glow);
+}
+.btn-primary:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 6px 20px var(--accent-glow),0 16px 44px rgba(0,0,0,.1)}
+.btn-primary:active{transform:scale(.97)}
+.btn-primary::before{content:'';position:absolute;inset:-3px;border-radius:inherit;border:2px solid var(--accent);opacity:0;pointer-events:none;animation:ringPulse 3s ease-out infinite}
+@keyframes ringPulse{0%{opacity:.6;transform:scale(1)}100%{opacity:0;transform:scale(1.16)}}
+.btn-outline{
+  display:inline-flex;align-items:center;gap:9px;font-size:16px;font-weight:600;padding:13px 30px;
+  border-radius:var(--r-pill);background:transparent;color:var(--accent);border:1.5px solid color-mix(in srgb,var(--accent) 50%,transparent);
+  cursor:pointer;transition:background .25s,transform .3s cubic-bezier(.22,1,.36,1),box-shadow .3s;
+}
+.btn-outline:hover{background:color-mix(in srgb,var(--accent) 8%,transparent);transform:translateY(-2px);box-shadow:0 10px 30px var(--accent-glow)}
+.btn-outline:active{transform:scale(.97)}
+.install-pill{
+  display:inline-flex;align-items:center;gap:14px;
+  background:var(--surface);border-radius:var(--r-sm);padding:12px 12px 12px 20px;
+  font-size:14px;font-weight:500;border:1px solid var(--border-2);
+  box-shadow:0 1px 3px rgba(0,0,0,.03);
+}
+.install-pill .ilabel{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3)}
+.install-pill .icmd{color:var(--text);font-family:var(--font-mono);font-size:13px}
+.install-pill .icopy{
+  background:var(--accent);color:#fff;border:none;border-radius:7px;padding:6px 14px;
+  font-size:11px;font-weight:600;cursor:pointer;transition:opacity .25s,background .25s;
+}
+.install-pill .icopy:hover{opacity:.88}
+.install-pill .icopy.copied{background:#30d158}
+
+/* Hero 终端 */
+.hero-visual{position:relative;perspective:1200px}
+.hero-terminal{
+  position:relative;
+  box-shadow:0 0 0 1px rgba(255,255,255,.04),0 24px 70px rgba(0,0,0,.25),0 50px 130px rgba(0,0,0,.18),0 0 90px var(--accent-glow);
+  border-radius:var(--r-card);overflow:hidden;
+  transition:transform .5s cubic-bezier(.22,1,.36,1);
+  animation:termFloat 7s ease-in-out infinite alternate;
+}
+@keyframes termFloat{from{transform:translateY(0)}to{transform:translateY(-10px)}}
+.hero-terminal:hover{transform:translateY(-4px)}
+.terminal{background:var(--term);font-family:var(--font-mono);font-size:13px;line-height:1.62;color:#c9d1d9;text-align:left}
+.terminal-head{display:flex;align-items:center;gap:8px;padding:13px 18px;background:var(--term-2);border-bottom:1px solid var(--term-line)}
+.terminal-dot{width:12px;height:12px;border-radius:50%}
+.terminal-dot:nth-child(1){background:#ff5f57}
+.terminal-dot:nth-child(2){background:#febc2e}
+.terminal-dot:nth-child(3){background:#28c840}
+.terminal-ttl{flex:1;text-align:center;color:#7d8590;font-size:12px;font-family:var(--font-sans);font-weight:500}
+.terminal-body{padding:22px;min-height:320px}
+.terminal-body .t-line{margin-bottom:6px;white-space:pre-wrap}
+.t-prompt{color:#79c0ff}.t-cmd{color:#e6edf3}.t-out{color:#7ee787}.t-comment{color:#8b949e}
+.t-str{color:#a5d6ff}.t-func{color:#d2a8ff}.t-kw{color:#ff7b72}
+.t-cursor{display:inline-block;width:8px;height:15px;background:#58a6ff;vertical-align:text-bottom;animation:tblink .8s step-end infinite}
+.js .t-seq{opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}
+.js .t-seq.shown{opacity:1;transform:none}
+/* 漂浮模型芯片 */
+.chip{
+  position:absolute;display:flex;align-items:center;gap:8px;
+  background:var(--surface);border:1px solid var(--border-2);border-radius:var(--r-pill);
+  padding:8px 16px;font-size:12.5px;font-weight:600;color:var(--text);
+  box-shadow:0 8px 28px rgba(0,0,0,.1),0 0 40px var(--accent-glow);
+  z-index:3;animation:chipFloat 6s ease-in-out infinite alternate;backdrop-filter:blur(8px);
+}
+.chip .cd{width:8px;height:8px;border-radius:50%}
+.chip .cs{font-size:10px;color:var(--text-3);font-weight:500}
+.chip.c1{top:-26px;left:-30px;animation-delay:-1s}
+.chip.c2{top:18%;right:-52px;animation-delay:-3s}
+.chip.c3{bottom:8%;left:-44px;animation-delay:-5s}
+.chip.c4{bottom:-22px;right:12%;animation-delay:-2s}
+@keyframes chipFloat{from{transform:translateY(-7px)}to{transform:translateY(7px)}}
+
+/* ============ Section ============ */
+.section{padding:var(--section-gap) 0;position:relative}
+.section-dark{background:var(--bg-alt)}
+.section-label{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin-bottom:14px;display:block}
+.section-h2{font-size:clamp(34px,5.4vw,54px);font-weight:700;letter-spacing:-0.025em;line-height:1.08;margin-bottom:18px}
+.section-h3{font-size:clamp(26px,4vw,38px);font-weight:650;letter-spacing:-0.02em;line-height:1.12;margin-bottom:14px}
+.section-sub{font-size:clamp(15px,1.8vw,18px);font-weight:400;color:var(--text-2);line-height:1.65;max-width:560px}
+.section-header-center{text-align:center}
+.section-header-center .section-sub{margin:0 auto 56px}
+/* 标题遮罩入场 */
+.js [data-mask]{overflow:hidden;display:block}
+.js [data-mask]>*{display:inline-block;transform:translateY(115%);transition:transform .95s cubic-bezier(.16,1,.3,1)}
+.js [data-mask].in>*{transform:none}
+
+/* ============ Split ============ */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:88px;align-items:center}
+.split .text-col{max-width:520px}
+.split .vis-col{display:flex;justify-content:center;align-items:center}
+.split.reverse .text-col{order:2}
+.split.reverse .vis-col{order:1}
+@media(max-width:900px){
+  .split,.split.reverse{grid-template-columns:1fr;gap:48px;text-align:center}
+  .split .text-col,.split.reverse .text-col{max-width:100%}
+  .split .text-col{order:1}.split .vis-col{order:2}
+  .split.reverse .text-col{order:1}.split.reverse .vis-col{order:2}
+  .section-sub{margin:0 auto}.section-h2 br{display:none}
+}
+.check-list{display:flex;flex-direction:column;gap:13px;margin-top:30px}
+.check-list li{display:flex;gap:12px;align-items:flex-start;list-style:none}
+.check-list svg{flex-shrink:0;margin-top:3px;color:var(--accent)}
+.check-list span{font-size:15px;color:var(--text-2);line-height:1.55}
+.check-list b{color:var(--text);font-weight:600}
+
+/* ============ Marquee ============ */
+.marquee-wrap{overflow:hidden;padding:26px 0 46px;mask-image:linear-gradient(to right,transparent,#000 8%,#000 92%,transparent);-webkit-mask-image:linear-gradient(to right,transparent,#000 8%,#000 92%,transparent)}
+.marquee-track{display:flex;width:max-content;animation:marquee 34s linear infinite}
+.marquee-group{display:flex;align-items:center;gap:56px;padding-right:56px}
+@keyframes marquee{to{transform:translateX(-50%)}}
+.marquee-item{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;color:var(--text-2);white-space:nowrap;opacity:.6;transition:opacity .3s}
+.marquee-item:hover{opacity:1}
+.marquee-item svg{width:22px;height:22px;flex-shrink:0}
+
+/* ============ Sticky Stack ============ */
+.stack-section{position:relative;background:var(--bg-alt)}
+.stack-card{
+  position:sticky;top:0;min-height:100dvh;display:flex;align-items:center;
+  padding:72px var(--gutter);background:var(--bg);
+}
+.stack-card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--border-2),transparent)}
+@supports (animation-timeline: view()){
+  .stack-card{animation:stackRise .1s linear both;animation-timeline:view();animation-range:entry 0% entry 100%}
+}
+@keyframes stackRise{from{transform:scale(.9) translateY(50px);opacity:.35}to{transform:scale(1) translateY(0);opacity:1}}
+.stack-card .s-card-inner{
+  display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center;
+  max-width:var(--max-w);margin:0 auto;width:100%;
+}
+.stack-card .s-text h3{font-size:clamp(30px,4.6vw,46px);font-weight:700;letter-spacing:-0.025em;line-height:1.08;margin-bottom:16px}
+.stack-card .s-text p{font-size:17px;color:var(--text-2);max-width:440px;line-height:1.65}
+.stack-card .s-vis{display:flex;justify-content:center}
+.term-card{width:100%;max-width:460px;border-radius:var(--r-card);overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,.14),0 20px 60px rgba(0,0,0,.2),0 0 60px var(--accent-glow)}
+@media(max-width:900px){
+  .stack-card .s-card-inner{grid-template-columns:1fr;gap:36px;text-align:center}
+  .stack-card .s-text p{margin:0 auto}
+}
+
+/* ============ Bento ============ */
+.bento{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.bento-card{
+  background:var(--surface);border-radius:var(--r-card);padding:36px 30px;
+  border:1px solid var(--border);transition:transform .4s cubic-bezier(.22,1,.36,1),box-shadow .4s,border-color .4s;
+  position:relative;overflow:hidden;
+}
+.bento-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .4s;background:radial-gradient(circle at 50% 0%,var(--accent-glow),transparent 70%)}
+.bento-card::after{
+  content:'';position:absolute;top:0;left:-90%;width:55%;height:100%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,color-mix(in srgb,var(--accent) 7%,transparent),transparent);
+  transform:skewX(-18deg);transition:left .7s cubic-bezier(.22,1,.36,1);
+}
+.bento-card:hover::before{opacity:1}
+.bento-card:hover::after{left:135%}
+.bento-card:hover{transform:translateY(-8px);box-shadow:0 18px 54px rgba(0,0,0,.09),0 0 50px var(--accent-glow);border-color:var(--border-2)}
+.bento-card .b-icon{margin-bottom:18px;position:relative;z-index:1}
+.bento-card .b-icon svg{width:30px;height:30px;color:var(--accent)}
+.bento-card h4{font-size:18px;font-weight:650;margin-bottom:8px;position:relative;z-index:1}
+.bento-card p{font-size:14px;color:var(--text-2);line-height:1.6;position:relative;z-index:1}
+.bento-card.span2{grid-column:span 2}
+.bento-card .mini-term{margin-top:18px;border-radius:10px;overflow:hidden;position:relative;z-index:1;font-family:var(--font-mono);font-size:12px;line-height:1.7;color:#c9d1d9;background:var(--term);padding:14px 16px;text-align:left}
+.bento-card .mini-term .g{color:#7ee787}.bento-card .mini-term .c{color:#8b949e}
+.bento-card .badge-row{display:flex;flex-direction:column;gap:8px;margin-top:18px;position:relative;z-index:1}
+.bento-card .badge-row span{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:550;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:var(--r-sm);padding:9px 14px}
+.bento-card .badge-row svg{color:var(--accent);flex-shrink:0}
+.bento-card .keys{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;position:relative;z-index:1}
+.bento-card .keys code{font-family:var(--font-mono);font-size:12px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-bottom-width:2px;border-radius:8px;padding:6px 10px}
+.bento-card .dark-cell{background:var(--term);border-radius:10px;margin-top:18px;padding:14px 16px;position:relative;z-index:1;display:flex;align-items:center;gap:10px;color:#e6edf3;font-size:13px}
+.bento-card .dark-cell svg{color:#58a6ff;flex-shrink:0}
+.bento-card .dark-cell .muted{color:#8b949e;font-size:11px;margin-left:auto}
+@media(max-width:768px){
+  .bento{grid-template-columns:1fr}.bento-card.span2{grid-column:span 1}
+}
+
+/* ============ Stats ============ */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;text-align:center}
+.stat-item{padding:20px;position:relative}
+.stat-num{
+  font-size:clamp(44px,6.5vw,68px);font-weight:700;letter-spacing:-0.03em;line-height:1;font-variant-numeric:tabular-nums;
+  background:linear-gradient(180deg,var(--text) 30%,var(--accent) 130%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 22px var(--accent-glow));
+}
+.stat-label{font-size:15px;font-weight:500;color:var(--text-2);margin-top:10px}
+@media(max-width:900px){.stats-row{grid-template-columns:repeat(2,1fr);gap:32px 16px}}
+@media(max-width:480px){.stats-row{grid-template-columns:1fr;gap:28px}}
+
+/* ============ Steps ============ */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:48px;margin-top:8px}
+.step{border-top:1px solid var(--border-2);padding-top:26px}
+.step .step-num{font-family:var(--font-mono);font-size:13px;font-weight:600;color:var(--accent);display:block;margin-bottom:14px}
+.step h3{font-size:21px;font-weight:650;margin-bottom:10px;letter-spacing:-0.01em}
+.step p{font-size:15px;color:var(--text-2);line-height:1.65}
+.step code{font-family:var(--font-mono);font-size:13px;background:var(--surface);border:1px solid var(--border);padding:2px 8px;border-radius:6px;color:var(--text)}
+@media(max-width:900px){.steps{grid-template-columns:1fr;gap:36px}}
+
+/* ============ 横向工作流（滚动驱动） ============ */
+.h-section{position:relative}
+.h-wrap{height:320vh}
+@media(max-width:768px){.h-wrap{height:240vh}}
+.h-pin{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;justify-content:center;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}
+.h-pin::-webkit-scrollbar{display:none}
+@supports (animation-timeline: scroll()){
+  .h-pin.h-pan{overflow:hidden}
+  .h-track.h-pan{animation:hpan linear both;animation-timeline:scroll(root);animation-range:var(--h-s,0px) var(--h-e,0px)}
+}
+@keyframes hpan{to{transform:translateX(var(--h-dx,0px))}}
+.h-head{max-width:var(--max-w);margin:0 auto;padding:0 var(--gutter);width:100%}
+.h-track{display:flex;gap:24px;padding:56px var(--gutter) 0;width:max-content}
+.h-card{
+  width:min(500px,74vw);flex-shrink:0;border-radius:var(--r-panel);padding:40px 36px;position:relative;overflow:hidden;
+  background:var(--surface);border:1px solid var(--border);
+  transition:transform .4s cubic-bezier(.22,1,.36,1),box-shadow .4s,border-color .4s;
+}
+.h-card:hover{transform:translateY(-6px);box-shadow:0 20px 60px rgba(0,0,0,.1),0 0 60px var(--accent-glow);border-color:var(--border-2)}
+.h-card::before{content:'';position:absolute;inset:0;opacity:.5;background:radial-gradient(420px 200px at 50% 0%,var(--accent-glow),transparent 70%)}
+.h-card .hc-num{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--accent);letter-spacing:.1em;position:relative}
+.h-card h3{font-size:clamp(26px,3.4vw,34px);font-weight:700;letter-spacing:-0.02em;margin:12px 0 12px;position:relative;font-family:var(--font-mono)}
+.h-card p{font-size:15px;color:var(--text-2);line-height:1.65;position:relative}
+.h-card .hc-term{margin-top:22px;background:var(--term);border-radius:12px;padding:16px;font-family:var(--font-mono);font-size:12.5px;line-height:1.8;position:relative}
+.h-card .hc-term .ok{color:#7ee787}
+.h-card .hc-term .dim{color:#8b949e}
+.h-progress{max-width:var(--max-w);margin:36px auto 0;padding:0 var(--gutter);display:flex;gap:10px;width:100%}
+.h-progress i{flex:1;height:2px;background:var(--border-2);border-radius:2px;position:relative;overflow:hidden}
+.h-progress i::after{content:'';position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:0 50%}
+.h-progress i:nth-child(1){--bd:0s}
+.h-progress i:nth-child(2){--bd:.4s}
+.h-progress i:nth-child(3){--bd:.8s}
+.h-progress i:nth-child(4){--bd:1.2s}
+.js .h-progress.in i::after{animation:barGrow 2.4s cubic-bezier(.22,1,.36,1) var(--bd,0s) forwards}
+@keyframes barGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* ============ Testimonials ============ */
+.quotes{display:grid;grid-template-columns:repeat(3,1fr);gap:56px;margin-top:8px}
+.quote .q-mark{font-size:44px;line-height:0;color:var(--accent);display:block;margin-bottom:18px;font-weight:650}
+.quote p{font-size:16px;line-height:1.7;color:var(--text);margin-bottom:22px}
+.quote .who{font-size:13px;color:var(--text-2);font-weight:500}
+@media(max-width:900px){.quotes{grid-template-columns:1fr;gap:44px}}
+
+/* ============ 深色条带 ============ */
+.dark-strip{
+  background:#050507;color:#f5f5f7;padding:var(--section-gap) 0;position:relative;overflow:hidden;
+  --text:#f5f5f7;--text-2:#9b9ba1;--border-2:rgba(255,255,255,.14);
+}
+.dark-strip .section-sub{color:#9b9ba1}
+.dark-strip .section-label{color:var(--accent-strong)}
+.dark-strip .btn-outline{color:var(--accent-strong);border-color:color-mix(in srgb,#2997ff 60%,transparent)}
+.dark-strip .btn-outline:hover{background:rgba(41,151,255,.1)}
+.privacy-vis{
+  background:linear-gradient(150deg,#0d1117 0%,#010409 60%,#161b22 100%);
+  border-radius:var(--r-panel);padding:56px 44px;color:#e6edf3;min-height:360px;display:flex;
+  align-items:center;justify-content:center;position:relative;overflow:hidden;
+  box-shadow:0 2px 4px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.05);
+}
+.privacy-vis .pv-inner{position:relative;z-index:2;text-align:center}
+.privacy-vis .pv-inner svg{width:64px;height:64px;opacity:.85;margin-bottom:16px;stroke:#58a6ff}
+.privacy-vis .pv-inner .pv-title{font-size:20px;font-weight:650;margin-bottom:4px}
+.privacy-vis .pv-inner .pv-sub{font-size:14px;color:#8b949e}
+.privacy-vis .pv-grid-bg{position:absolute;inset:0;opacity:.04;background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:40px 40px;pointer-events:none}
+.stream{position:absolute;top:-40%;width:2px;height:180%;border-radius:2px;background:linear-gradient(rgba(88,166,255,0),rgba(88,166,255,.45),rgba(88,166,255,0));opacity:.5;animation:streamDrop 3.2s ease-in-out infinite alternate}
+.stream.s2{left:22%;animation-delay:-1.4s;animation-duration:4s;opacity:.35}
+.stream.s3{left:78%;animation-delay:-2.2s;animation-duration:3.6s;opacity:.4}
+@keyframes streamDrop{from{transform:translateY(-12%)}to{transform:translateY(12%)}}
+.glyph{position:absolute;font-family:var(--font-mono);font-size:13px;color:rgba(88,166,255,.28);z-index:1;animation:glyphFloat 5s ease-in-out infinite alternate}
+.glyph.g1{top:14%;left:16%}
+.glyph.g2{top:58%;right:18%;animation-delay:-2s}
+.glyph.g3{bottom:16%;left:32%;animation-delay:-3.4s;animation-duration:6s}
+@keyframes glyphFloat{from{transform:translateY(-6px) rotate(-4deg)}to{transform:translateY(6px) rotate(4deg)}}
+
+/* ============ Ecosystem ============ */
+.eco-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.eco-card{
+  background:var(--surface);border-radius:var(--r-card);padding:30px 24px;text-align:center;
+  border:1px solid var(--border);transition:transform .4s cubic-bezier(.22,1,.36,1),box-shadow .4s,border-color .4s;position:relative;overflow:hidden;
+}
+.eco-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .4s;background:radial-gradient(circle at 50% 0%,var(--accent-glow),transparent 70%)}
+.eco-card:hover::before{opacity:1}
+.eco-card:hover{transform:translateY(-5px);box-shadow:0 14px 44px rgba(0,0,0,.07),0 0 40px var(--accent-glow);border-color:var(--border-2)}
+.eco-card .eco-icon{margin-bottom:14px;display:flex;justify-content:center;position:relative}
+.eco-card .eco-icon svg{width:36px;height:36px;color:var(--accent);transition:transform .4s cubic-bezier(.22,1,.36,1)}
+.eco-card:hover .eco-icon svg{transform:scale(1.15) rotate(-4deg)}
+.eco-card h4{font-size:16px;font-weight:650;margin-bottom:4px;position:relative}
+.eco-card p{font-size:13px;color:var(--text-2);position:relative}
+@media(max-width:1024px){.eco-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:768px){.eco-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.eco-grid{grid-template-columns:1fr}}
+
+/* ============ 巨型动能字体 ============ */
+.kinetic{padding:52px 0;overflow:hidden;background:var(--bg-alt);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.kinetic-track{display:flex;width:max-content;animation:kmarq 26s linear infinite}
+.kinetic-track.rev{animation-direction:reverse;animation-duration:32s;margin-top:14px}
+@keyframes kmarq{to{transform:translateX(-50%)}}
+.kitem{
+  font-size:clamp(64px,10vw,150px);font-weight:900;letter-spacing:-0.02em;line-height:1;white-space:nowrap;
+  padding-right:28px;color:transparent;-webkit-text-stroke:1.5px color-mix(in srgb,var(--text) 22%,transparent);
+}
+.kitem.grad{-webkit-text-stroke:0;background:linear-gradient(100deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text}
+
+/* ============ Zen ============ */
+.zen-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:88px;align-items:center}
+.zen-vis{
+  background:linear-gradient(150deg,#0d1117 0%,#010409 70%,#161b22 100%);
+  border-radius:var(--r-panel);padding:40px 36px;color:#e6edf3;position:relative;overflow:hidden;
+  box-shadow:0 2px 4px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.05),0 0 70px var(--accent-glow);
+}
+.zen-vis .zv-title{font-size:13px;font-weight:600;color:#8b949e;margin-bottom:18px;font-family:var(--font-mono);display:flex;align-items:center;gap:8px}
+.zen-vis .zv-title .live{width:7px;height:7px;border-radius:50%;background:#3fb950;animation:livePulse 2s ease-in-out infinite}
+@keyframes livePulse{50%{opacity:.3;transform:scale(.8)}}
+.zen-vis .zv-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.06);font-size:13px;font-family:var(--font-mono)}
+.zen-vis .zv-row:first-of-type{border-top:none}
+.zen-vis .zv-check{color:#3fb950;flex-shrink:0}
+.zen-vis .zv-name{color:#e6edf3;font-weight:500}
+.zen-vis .zv-prov{color:#8b949e;margin-left:auto;font-size:12px}
+.zen-vis .zv-bench{color:#8b949e;font-size:11px;text-align:right}
+.zv-live{display:flex;align-items:center;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.06);font-size:12px;color:#8b949e;font-family:var(--font-mono);min-height:20px}
+.zv-live .lv-ok{color:#3fb950}
+@media(max-width:900px){.zen-grid{grid-template-columns:1fr;gap:48px;text-align:center}.zen-grid .zen-vis{text-align:left}}
+
+/* ============ CTA ============ */
+.cta{text-align:center;background:var(--bg-alt);position:relative;overflow:hidden}
+.cta-bg{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(700px 460px at 50% -140px,var(--accent-glow),transparent 70%),
+             radial-gradient(520px 380px at 85% 120%,rgba(0,102,255,.05),transparent 70%);
+}
+.cta h2{font-size:clamp(38px,6vw,62px);font-weight:700;letter-spacing:-0.03em;margin-bottom:16px;position:relative}
+.cta p{font-size:19px;color:var(--text-2);margin-bottom:36px;position:relative}
+
+/* ============ FAQ ============ */
+.faq{max-width:720px;margin:0 auto}
+.faq-item{border-bottom:1px solid var(--border)}
+.faq-q{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:none;color:var(--text);font-size:16.5px;font-weight:600;cursor:pointer;padding:22px 0;text-align:left;font-family:var(--font-sans);gap:20px;letter-spacing:-0.01em;transition:color .2s}
+.faq-q:hover{color:var(--accent)}
+.faq-arrow{flex-shrink:0;transition:transform .35s cubic-bezier(.22,1,.36,1);color:var(--text-2);display:flex}
+.faq-item.open .faq-arrow{transform:rotate(45deg)}
+.faq-ans{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.22,1,.36,1)}
+.faq-item.open .faq-ans{grid-template-rows:1fr}
+.faq-ans-inner{overflow:hidden}
+.faq-ans p{color:var(--text-2);font-size:15px;line-height:1.7;padding-bottom:22px}
+.faq-ans code{font-family:var(--font-mono);font-size:13px;background:var(--surface);border:1px solid var(--border);padding:2px 8px;border-radius:6px;color:var(--text)}
+
+/* ============ Footer ============ */
+.footer{border-top:1px solid var(--border);padding:48px 0 28px;font-size:13px;color:var(--text-2);content-visibility:auto;contain-intrinsic-size:auto 420px}
+.footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:40px;max-width:var(--max-w);margin:0 auto;padding:0 var(--gutter)}
+.footer h5{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px;color:var(--text)}
+.footer ul{list-style:none}.footer li{margin-bottom:9px}
+.footer a{transition:color .2s}.footer a:hover{color:var(--text)}
+.footer-brand{display:flex;align-items:center;gap:8px;font-weight:650;font-size:14px;margin-bottom:10px;color:var(--text)}
+.footer-brand svg{width:22px;height:22px}
+.footer .gh-badge{display:inline-flex;align-items:center;gap:8px;margin-top:14px;font-size:12px;font-weight:600;border:1px solid var(--border-2);border-radius:var(--r-pill);padding:6px 14px;transition:border-color .2s}
+.footer .gh-badge:hover{border-color:var(--accent);color:var(--accent)}
+.footer .gh-badge .star{color:#e3b341}
+.footer-bottom{border-top:1px solid var(--border);margin-top:36px;padding:20px var(--gutter) 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;max-width:var(--max-w);margin-left:auto;margin-right:auto;font-size:12px}
+@media(max-width:768px){
+  .footer-grid{grid-template-columns:1fr 1fr;gap:28px}.footer-bottom{flex-direction:column;align-items:center;text-align:center}
+}
+
+/* ============ 入场（IO 触发） ============ */
+.js [data-reveal]{opacity:0;transform:translateY(28px);transition:opacity .75s cubic-bezier(.16,1,.3,1),transform .75s cubic-bezier(.16,1,.3,1);transition-delay:var(--rd,0s)}
+.js [data-reveal].in{opacity:1;transform:none}
+
+/* ============ Responsive ============ */
+@media(max-width:1024px){
+  .hero-grid{grid-template-columns:1fr;gap:72px}
+  .chip{display:none}
+  .hero{min-height:auto;padding-top:140px}
+}
+@media(max-width:480px){
+  :root{--gutter:20px;--section-gap:100px}
+  .install-pill{width:100%;max-width:380px;flex-direction:column;align-items:stretch;gap:10px;padding:16px;text-align:center}
+  .install-pill .icopy{width:100%;padding:10px;font-size:13px}
+  .install-pill .icmd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hero-actions{gap:10px}
+  .btn-primary,.btn-outline{flex:1;justify-content:center;min-width:0}
+  .watermark{font-size:110px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .marquee-track,.kinetic-track{animation:none}
+  .marquee-group:nth-child(2){display:none}
+  .boot{display:none!important}
+}
+</style>
+</head>
+<body>
+
+<!-- Boot 开机序列 -->
+<div class="boot" id="boot" aria-hidden="true">
+  <div class="boot-inner" id="bootLines"></div>
+  <div class="boot-hint">点击任意处跳过</div>
+</div>
+
+<!-- 滚动进度条 -->
+<div class="progress" aria-hidden="true"></div>
+
+<div class="grain-overlay" aria-hidden="true"></div>
+
+<!-- Nav -->
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="/" class="nav-brand" aria-label="OpenCode 首页">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M6 18V6h4v12H6ZM10 6h4v12h-4V6ZM14 6h4v12h-4V6ZM2 6h4v12H2V6ZM18 6h4v12h-4V6Z" fill="currentColor" opacity=".7"/><path d="M2 4h20v2H2V4ZM2 18h20v2H2v-2Z" fill="currentColor" opacity=".5"/></svg>
+      OpenCode
+    </a>
+    <div class="nav-links" id="navLinks">
+      <a href="#features">功能</a><a href="#stack">演示</a><a href="#workflow">工作流</a><a href="#stats">数据</a><a href="#faq">FAQ</a><a href="https://github.com/anomalyco/opencode" target="_blank" rel="noopener">GitHub</a>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <a href="/download" class="nav-cta">免费下载</a>
+      <button class="nav-toggle" id="navToggle" aria-label="打开菜单" aria-expanded="false" aria-controls="navLinks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section class="hero" id="top">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <canvas id="heroNet" aria-hidden="true"></canvas>
+  <div class="spot" aria-hidden="true"></div>
+  <div class="watermark" aria-hidden="true">OPENCODE</div>
+  <div class="max-w mx-auto px-gutter" style="width:100%">
+    <div class="hero-grid">
+      <div>
+        <a class="hero-tag" data-hero style="--d:.05s" href="/download">
+          <span class="new-dot" aria-hidden="true"></span>新 · 桌面版 Beta 现已发布
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <h1 class="hero-title">
+          <span class="word" style="--i:0">The</span>
+          <span class="word" style="--i:1">open</span>
+          <span class="word grad" style="--i:2">source</span>
+          <br/>
+          <span class="word" style="--i:3">AI</span>
+          <span class="word" style="--i:4">coding</span>
+          <span class="word" style="--i:5">agent</span>
+        </h1>
+        <p class="hero-sub" data-hero style="--d:.6s">内置免费模型，或接入 Claude、GPT、Gemini 等 75+ 供应商的任意模型。终端、桌面、IDE，随处可用。</p>
+        <div class="hero-actions" data-hero style="--d:.75s">
+          <a href="/download" class="btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 14v-4h-2v4H9l3 4 3-4h-2z"/></svg>
+            免费下载
+          </a>
+          <a href="/docs" class="btn-outline">了解详情</a>
+        </div>
+        <div data-hero style="--d:.9s">
+          <div class="install-pill">
+            <span class="ilabel">curl</span>
+            <span class="icmd">curl -fsSL https://opencode.ai/install | bash</span>
+            <button class="icopy" data-copy="curl -fsSL https://opencode.ai/install | bash" aria-label="复制安装命令">复制</button>
+          </div>
+        </div>
+      </div>
+      <div class="hero-visual" data-hero style="--d:1.05s">
+        <div class="chip c1"><span class="cd" style="background:#d97757"></span>Claude<span class="cs">Anthropic</span></div>
+        <div class="chip c2"><span class="cd" style="background:#10a37f"></span>GPT<span class="cs">OpenAI</span></div>
+        <div class="chip c3"><span class="cd" style="background:#4285f4"></span>Gemini<span class="cs">Google</span></div>
+        <div class="chip c4"><span class="cd" style="background:#4d6bfe"></span>DeepSeek<span class="cs">DeepSeek</span></div>
+        <div class="hero-terminal">
+          <div class="terminal">
+            <div class="terminal-head">
+              <span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-dot"></span>
+              <span class="terminal-ttl">opencode · ~/project ▸ main</span>
+            </div>
+            <div class="terminal-body" id="heroTermBody">
+              <div class="t-line t-seq"><span class="t-prompt">$</span> <span class="t-cmd">opencode</span></div>
+              <div class="t-line t-seq"><span class="t-out">✓</span> <span class="t-comment">LSP 已加载: TypeScript · Python · Rust · Go</span></div>
+              <div class="t-line t-seq"><span class="t-out">✓</span> <span class="t-comment">已连接: claude-sonnet-4-20250514</span></div>
+              <div class="t-line t-seq">&nbsp;</div>
+              <div class="t-line t-seq"><span class="t-prompt">→</span> <span class="t-cmd"><span data-typed></span><span class="t-cursor"></span></span></div>
+              <div class="t-line t-seq"><span class="t-comment"># 分析 src/middleware/ src/routes/</span></div>
+              <div class="t-line t-seq"><span class="t-out">✓</span> <span class="t-comment">已创建 src/middleware/auth.ts</span></div>
+              <div class="t-line t-seq"><span class="t-out">✓</span> <span class="t-comment">已添加 JWT 验证与角色鉴权</span></div>
+              <div class="t-line t-seq">&nbsp;</div>
+              <div class="t-line t-seq"><span class="t-prompt">→</span> <span class="t-cmd"><span data-typed></span><span class="t-cursor"></span></span></div>
+              <div class="t-line t-seq"><span class="t-out">✓</span> <span class="t-comment">42 个测试全部通过，已提交</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Trusted By -->
+<section style="padding:44px 0 0;background:var(--bg-alt)">
+  <div class="max-w mx-auto px-gutter" style="text-align:center">
+    <p style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--text-3);margin-bottom:22px">受到全球开发者的信赖</p>
+  </div>
+  <div class="marquee-wrap">
+    <div class="marquee-track" id="marqueeTrack1">
+      <div class="marquee-group">
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>GitHub</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.819 24H1.75V0H4.82zM7.33 12.242H19.48v-.69L11.562 8.67V6.25l7.918-2.872v-.7H10.1V0h12.149v4.89l-6.445 2.224v.69l6.445 2.224v4.89H7.33zm0-9.565h2.77v2.77H7.33z"/></svg>Mozilla</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 1.608 12 20.784H0Z"/></svg>Vercel</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.976 9.15c-2.172-.806-3.356-1.426-3.356-2.409 0-.831.683-1.305 1.901-1.305 2.227 0 4.515.858 6.09 1.631l.89-5.494C18.252.975 15.697 0 12.165 0 9.667 0 7.589.654 6.104 1.872 4.56 3.147 3.757 4.992 3.757 7.218c0 4.039 2.467 5.76 6.476 7.219 2.585.92 3.445 1.574 3.445 2.583 0 .98-.84 1.545-2.354 1.545-1.875 0-4.965-.921-6.99-2.109l-.9 5.555C5.175 22.99 8.385 24 11.714 24c2.641 0 4.843-.624 6.328-1.813 1.664-1.305 2.525-3.236 2.525-5.732 0-4.128-2.524-5.851-6.594-7.305h.003z"/></svg>Stripe</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.886 4.18A11.982 11.982 0 0 1 11.99 0C18.624 0 24 5.376 24 12.009c0 3.64-1.62 6.903-4.18 9.105L2.887 4.18ZM1.817 5.626l16.556 16.556c-.524.33-1.075.62-1.65.866L.951 7.277c.247-.575.537-1.126.866-1.65ZM.322 9.163l14.515 14.515c-.71.172-1.443.282-2.195.322L0 11.358a12 12 0 0 1 .322-2.195Zm-.17 4.862 9.823 9.824a12.02 12.02 0 0 1-9.824-9.824Z"/></svg>Linear</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.57 17.04l-1.997-1.316-1.665 2.782-1.937-.567-1.706 2.604.087.82 9.274-1.71-.538-5.794zm-8.649-2.498l1.488-.204c.241.108.409.15.697.223.45.117.97.23 1.741-.16.18-.088.553-.43.704-.625l6.096-1.106.622 7.527-10.444 1.882zm11.325-2.712l-.602.115L20.488 0 .789 2.285l2.427 19.693 2.306-.334c-.184-.263-.471-.581-.96-.989-.68-.564-.44-1.522-.039-2.127.53-1.022 3.26-2.322 3.106-3.956-.056-.594-.15-1.368-.702-1.898-.02.22.017.432.017.432s-.227-.289-.34-.683c-.112-.15-.2-.199-.319-.4-.085.233-.073.503-.073.503s-.186-.437-.216-.807c-.11.166-.137.48-.137.48s-.241-.69-.186-1.062c-.11-.323-.436-.965-.343-2.424.6.421 1.924.321 2.44-.439.171-.251.288-.939-.086-2.293-.24-.868-.835-2.16-1.066-2.651l-.028.02c.122.395.374 1.223.47 1.625.293 1.218.372 1.642.234 2.204-.116.488-.397.808-1.107 1.165-.71.358-1.653-.514-1.713-.562-.69-.55-1.224-1.447-1.284-1.883-.062-.477.275-.763.445-1.153-.243.07-.514.192-.514.192s.323-.334.722-.624c.165-.109.262-.178.436-.323a9.762 9.762 0 0 0-.456.003s.42-.227.855-.392c-.318-.014-.623-.003-.623-.003s.937-.419 1.678-.727c.509-.208 1.006-.147 1.286.257.367.53.752.817 1.569.996.501-.223.653-.337 1.284-.509.554-.61.99-.688.99-.688s-.216.198-.274.51c.314-.249.66-.455.66-.455s-.134.164-.259.426l.03.043c.366-.22.797-.394.797-.394s-.123.156-.268.358c.277-.002.838.012 1.056.037 1.285.028 1.552-1.374 2.045-1.55.618-.22.894-.353 1.947.68.903.888 1.609 2.477 1.259 2.833-.294.295-.874-.115-1.516-.916a3.466 3.466 0 0 1-.716-1.562 1.533 1.533 0 0 0-.497-.85s.23.51.23.96c0 .246.03 1.165.424 1.68-.039.076-.057.374-.1.43-.458-.554-1.443-.95-1.604-1.067.544.445 1.793 1.468 2.273 2.449.453.927.186 1.777.416 1.997.065.063.976 1.197 1.15 1.767.306.994.019 2.038-.381 2.685l-1.117.174c-.163-.045-.273-.068-.42-.153.08-.143.241-.5.243-.572l-.063-.111c-.348.492-.93.97-1.414 1.245-.633.359-1.363.304-1.838.156-1.348-.415-2.623-1.327-2.93-1.566 0 0-.01.191.048.234.34.383 1.119 1.077 1.872 1.56l-1.605.177.759 5.908c-.337.048-.39.071-.757.124-.325-1.147-.946-1.895-1.624-2.332-.599-.384-1.424-.47-2.214-.314l-.05.059a2.851 2.851 0 0 1 1.863.444c.654.413 1.181 1.481 1.375 2.124.248.822.42 1.7-.248 2.632-.476.662-1.864 1.028-2.986.237.3.481.705.876 1.25.95.809.11 1.577-.03 2.106-.574.452-.464.69-1.434.628-2.456l.714-.104.258 1.834 11.827-1.424zM15.05 6.848c-.034.075-.085.125-.007.37l.004.014.013.032.032.073c.14.287.295.558.552.696.067-.011.136-.019.207-.023.242-.01.395.028.492.08.009-.048.01-.119.005-.222-.018-.364.072-.982-.626-1.308-.264-.122-.634-.084-.757.068a.302.302 0 0 1 .058.013c.186.066.06.13.027.207m1.958 3.392c-.092-.05-.52-.03-.821.005-.574.068-1.193.267-1.328.372-.247.191-.135.523.047.66.511.382.96.638 1.432.575.29-.038.546-.497.728-.914.124-.288.124-.598-.058-.698m-5.077-2.942c.162-.154-.805-.355-1.556.156-.554.378-.571 1.187-.041 1.646.053.046.096.078.137.104a4.77 4.77 0 0 1 1.396-.412c.113-.125.243-.345.21-.745-.044-.542-.455-.456-.146-.749"/></svg>Datadog</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z"/></svg>Anthropic</span>
+      </div>
+      <div class="marquee-group" aria-hidden="true">
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>GitHub</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.819 24H1.75V0H4.82zM7.33 12.242H19.48v-.69L11.562 8.67V6.25l7.918-2.872v-.7H10.1V0h12.149v4.89l-6.445 2.224v.69l6.445 2.224v4.89H7.33zm0-9.565h2.77v2.77H7.33z"/></svg>Mozilla</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 1.608 12 20.784H0Z"/></svg>Vercel</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.976 9.15c-2.172-.806-3.356-1.426-3.356-2.409 0-.831.683-1.305 1.901-1.305 2.227 0 4.515.858 6.09 1.631l.89-5.494C18.252.975 15.697 0 12.165 0 9.667 0 7.589.654 6.104 1.872 4.56 3.147 3.757 4.992 3.757 7.218c0 4.039 2.467 5.76 6.476 7.219 2.585.92 3.445 1.574 3.445 2.583 0 .98-.84 1.545-2.354 1.545-1.875 0-4.965-.921-6.99-2.109l-.9 5.555C5.175 22.99 8.385 24 11.714 24c2.641 0 4.843-.624 6.328-1.813 1.664-1.305 2.525-3.236 2.525-5.732 0-4.128-2.524-5.851-6.594-7.305h.003z"/></svg>Stripe</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.886 4.18A11.982 11.982 0 0 1 11.99 0C18.624 0 24 5.376 24 12.009c0 3.64-1.62 6.903-4.18 9.105L2.887 4.18ZM1.817 5.626l16.556 16.556c-.524.33-1.075.62-1.65.866L.951 7.277c.247-.575.537-1.126.866-1.65ZM.322 9.163l14.515 14.515c-.71.172-1.443.282-2.195.322L0 11.358a12 12 0 0 1 .322-2.195Zm-.17 4.862 9.823 9.824a12.02 12.02 0 0 1-9.824-9.824Z"/></svg>Linear</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.57 17.04l-1.997-1.316-1.665 2.782-1.937-.567-1.706 2.604.087.82 9.274-1.71-.538-5.794zm-8.649-2.498l1.488-.204c.241.108.409.15.697.223.45.117.97.23 1.741-.16.18-.088.553-.43.704-.625l6.096-1.106.622 7.527-10.444 1.882zm11.325-2.712l-.602.115L20.488 0 .789 2.285l2.427 19.693 2.306-.334c-.184-.263-.471-.581-.96-.989-.68-.564-.44-1.522-.039-2.127.53-1.022 3.26-2.322 3.106-3.956-.056-.594-.15-1.368-.702-1.898-.02.22.017.432.017.432s-.227-.289-.34-.683c-.112-.15-.2-.199-.319-.4-.085.233-.073.503-.073.503s-.186-.437-.216-.807c-.11.166-.137.48-.137.48s-.241-.69-.186-1.062c-.11-.323-.436-.965-.343-2.424.6.421 1.924.321 2.44-.439.171-.251.288-.939-.086-2.293-.24-.868-.835-2.16-1.066-2.651l-.028.02c.122.395.374 1.223.47 1.625.293 1.218.372 1.642.234 2.204-.116.488-.397.808-1.107 1.165-.71.358-1.653-.514-1.713-.562-.69-.55-1.224-1.447-1.284-1.883-.062-.477.275-.763.445-1.153-.243.07-.514.192-.514.192s.323-.334.722-.624c.165-.109.262-.178.436-.323a9.762 9.762 0 0 0-.456.003s.42-.227.855-.392c-.318-.014-.623-.003-.623-.003s.937-.419 1.678-.727c.509-.208 1.006-.147 1.286.257.367.53.752.817 1.569.996.501-.223.653-.337 1.284-.509.554-.61.99-.688.99-.688s-.216.198-.274.51c.314-.249.66-.455.66-.455s-.134.164-.259.426l.03.043c.366-.22.797-.394.797-.394s-.123.156-.268.358c.277-.002.838.012 1.056.037 1.285.028 1.552-1.374 2.045-1.55.618-.22.894-.353 1.947.68.903.888 1.609 2.477 1.259 2.833-.294.295-.874-.115-1.516-.916a3.466 3.466 0 0 1-.716-1.562 1.533 1.533 0 0 0-.497-.85s.23.51.23.96c0 .246.03 1.165.424 1.68-.039.076-.057.374-.1.43-.458-.554-1.443-.95-1.604-1.067.544.445 1.793 1.468 2.273 2.449.453.927.186 1.777.416 1.997.065.063.976 1.197 1.15 1.767.306.994.019 2.038-.381 2.685l-1.117.174c-.163-.045-.273-.068-.42-.153.08-.143.241-.5.243-.572l-.063-.111c-.348.492-.93.97-1.414 1.245-.633.359-1.363.304-1.838.156-1.348-.415-2.623-1.327-2.93-1.566 0 0-.01.191.048.234.34.383 1.119 1.077 1.872 1.56l-1.605.177.759 5.908c-.337.048-.39.071-.757.124-.325-1.147-.946-1.895-1.624-2.332-.599-.384-1.424-.47-2.214-.314l-.05.059a2.851 2.851 0 0 1 1.863.444c.654.413 1.181 1.481 1.375 2.124.248.822.42 1.7-.248 2.632-.476.662-1.864 1.028-2.986.237.3.481.705.876 1.25.95.809.11 1.577-.03 2.106-.574.452-.464.69-1.434.628-2.456l.714-.104.258 1.834 11.827-1.424zM15.05 6.848c-.034.075-.085.125-.007.37l.004.014.013.032.032.073c.14.287.295.558.552.696.067-.011.136-.019.207-.023.242-.01.395.028.492.08.009-.048.01-.119.005-.222-.018-.364.072-.982-.626-1.308-.264-.122-.634-.084-.757.068a.302.302 0 0 1 .058.013c.186.066.06.13.027.207m1.958 3.392c-.092-.05-.52-.03-.821.005-.574.068-1.193.267-1.328.372-.247.191-.135.523.047.66.511.382.96.638 1.432.575.29-.038.546-.497.728-.914.124-.288.124-.598-.058-.698m-5.077-2.942c.162-.154-.805-.355-1.556.156-.554.378-.571 1.187-.041 1.646.053.046.096.078.137.104a4.77 4.77 0 0 1 1.396-.412c.113-.125.243-.345.21-.745-.044-.542-.455-.456-.146-.749"/></svg>Datadog</span>
+        <span class="marquee-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z"/></svg>Anthropic</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- What is OpenCode -->
+<section class="section" id="features">
+  <div class="max-w mx-auto px-gutter split">
+    <div class="text-col" data-reveal>
+      <h2 class="section-h2" data-mask><span>What is<br/>OpenCode?</span></h2>
+      <p class="section-sub">一个在终端、IDE 或桌面端陪伴你的开源 AI 编程代理：自动理解项目结构，多会话并行工作，开箱即用。</p>
+      <ul class="check-list">
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span><b>LSP 自动加载</b>，让模型精确理解代码</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span><b>多会话并行</b>，同一项目多个 agent 互不干扰</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span><b>一键分享会话</b>，团队随时查看与复现</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>登录 <b>GitHub</b> 直接使用 Copilot 订阅</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>登录 <b>OpenAI</b> 直接使用 ChatGPT Plus / Pro</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span><b>75+ 模型供应商</b>，含本地模型</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span><b>终端、桌面、IDE</b>，随处可用</span></li>
+      </ul>
+    </div>
+    <div class="vis-col" data-reveal style="--rd:.12s">
+      <div class="terminal" style="max-width:480px;width:100%;border-radius:var(--r-card);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06),0 12px 36px rgba(0,0,0,.08),0 0 50px var(--accent-glow)">
+        <div class="terminal-head"><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-ttl">multi-session</span></div>
+        <div class="terminal-body" style="min-height:240px">
+          <div class="t-line" style="color:#79c0ff;font-weight:600">会话 #1 &nbsp;<span style="color:#7d8590;font-weight:400">src/api/routes.ts</span></div>
+          <div class="t-line"><span class="t-prompt">→</span> <span class="t-cmd">为所有 API 路由添加速率限制</span></div>
+          <div class="t-line" style="margin-bottom:14px"><span class="t-out">✓</span> <span class="t-comment">已完成，3 个文件被修改</span></div>
+          <div class="t-line" style="color:#79c0ff;font-weight:600">会话 #2 &nbsp;<span style="color:#7d8590;font-weight:400">prisma/schema.prisma</span></div>
+          <div class="t-line"><span class="t-prompt">→</span> <span class="t-cmd">新增 AuditLog 表和迁移文件</span></div>
+          <div class="t-line"><span class="t-out">✓</span> <span class="t-comment">Schema 已更新，迁移已生成</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Sticky Terminal Stack -->
+<section class="stack-section" id="stack">
+  <h2 class="sr-only">核心能力演示</h2>
+  <div class="stack-container">
+    <div class="stack-card">
+      <div class="s-card-inner" data-reveal>
+        <div class="s-text">
+          <h3>LSP 深度感知。</h3>
+          <p>自动检测并加载语言服务协议，让 AI 真正理解代码结构、类型与引用关系，回答更精准，改动更少返工。</p>
+        </div>
+        <div class="s-vis">
+          <div class="terminal term-card">
+            <div class="terminal-head"><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-ttl">LSP 分析中</span></div>
+            <div class="terminal-body" style="min-height:240px">
+              <div class="t-line"><span class="t-comment"># 自动加载 LSP 上下文</span></div>
+              <div class="t-line"><span class="t-out">✓ TypeScript LSP</span> <span class="t-comment">· 342 symbols indexed</span></div>
+              <div class="t-line"><span class="t-out">✓ Python LSP</span> <span class="t-comment">· 128 symbols indexed</span></div>
+              <div class="t-line"><span class="t-out">✓ Rust LSP</span> <span class="t-comment">· 89 symbols indexed</span></div>
+              <div class="t-line">&nbsp;</div>
+              <div class="t-line"><span class="t-prompt">→</span> <span class="t-cmd">这个函数的所有调用方在哪里？</span></div>
+              <div class="t-line"><span class="t-func">fn handle_request</span> <span class="t-comment">· 12 references found</span></div>
+              <div class="t-line"><span class="t-comment">  src/handlers/auth.rs:45</span></div>
+              <div class="t-line"><span class="t-comment">  src/handlers/upload.rs:128</span></div>
+              <div class="t-line"><span class="t-comment">  src/middleware/logging.rs:23</span></div>
+              <div class="t-line"><span class="t-comment">  ... 9 more</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="stack-card">
+      <div class="s-card-inner" data-reveal>
+        <div class="s-text">
+          <h3>任意模型，一键切换。</h3>
+          <p>通过 Models.dev 接入 75+ 供应商：Claude、GPT、Gemini、DeepSeek，或本地部署的 Llama，随你选择。</p>
+        </div>
+        <div class="s-vis">
+          <div class="terminal term-card">
+            <div class="terminal-head"><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-ttl">模型管理</span></div>
+            <div class="terminal-body" style="min-height:240px">
+              <div class="t-line"><span class="t-prompt">$</span> <span class="t-cmd">opencode model list</span></div>
+              <div class="t-line">&nbsp;</div>
+              <div class="t-line"><span class="t-func">claude-sonnet-4-20250514</span> <span class="t-comment">· Anthropic</span></div>
+              <div class="t-line"><span class="t-func">gpt-4.1</span> <span class="t-comment">· OpenAI</span></div>
+              <div class="t-line"><span class="t-func">gemini-2.5-pro</span> <span class="t-comment">· Google</span></div>
+              <div class="t-line"><span class="t-func">deepseek-v4-pro</span> <span class="t-comment">· DeepSeek</span></div>
+              <div class="t-line"><span class="t-func">llama-4-maverick</span> <span class="t-comment">· Meta 本地</span></div>
+              <div class="t-line">&nbsp;</div>
+              <div class="t-line"><span class="t-prompt">$</span> <span class="t-cmd">opencode model set claude-sonnet-4</span></div>
+              <div class="t-line"><span class="t-out">✓</span> <span class="t-comment">已切换至</span> <span class="t-str">claude-sonnet-4-20250514</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="stack-card">
+      <div class="s-card-inner" data-reveal>
+        <div class="s-text">
+          <h3>分享与协作。</h3>
+          <p>一键生成会话分享链接。团队成员可查看完整的对话历史与代码变更上下文，调试与复盘不再靠截图。</p>
+        </div>
+        <div class="s-vis">
+          <div class="terminal term-card">
+            <div class="terminal-head"><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-ttl">分享中</span></div>
+            <div class="terminal-body" style="min-height:240px">
+              <div class="t-line"><span class="t-prompt">$</span> <span class="t-cmd">opencode share</span></div>
+              <div class="t-line"><span class="t-out">✓</span> <span class="t-comment">会话链接已生成</span></div>
+              <div class="t-line">&nbsp;</div>
+              <div class="t-line" style="background:#1a2332;padding:6px 10px;border-radius:6px;display:inline-block">
+                <span class="t-str">https://opencode.ai/session/x7k9m</span>
+              </div>
+              <div class="t-line">&nbsp;</div>
+              <div class="t-line"><span class="t-comment"># 团队协作记录</span></div>
+              <div class="t-line"><span class="t-out">✓</span> <span class="t-cmd">重构 API 架构</span> <span class="t-comment">· 12:34 PM</span></div>
+              <div class="t-line"><span class="t-out">✓</span> <span class="t-cmd">修复内存泄漏</span> <span class="t-comment">· 11:47 AM</span></div>
+              <div class="t-line"><span class="t-out">✓</span> <span class="t-cmd">编写 E2E 测试</span> <span class="t-comment">· 10:15 AM</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Features Bento -->
+<section class="section" style="padding-top:0">
+  <div class="max-w mx-auto px-gutter section-header-center">
+    <h2 class="section-h2" data-mask data-reveal><span>一切你所需要。</span></h2>
+    <p class="section-sub" data-reveal>从代码理解到团队协作，OpenCode 覆盖你开发的每一个环节。</p>
+  </div>
+  <div class="max-w mx-auto px-gutter">
+    <div class="bento">
+      <div class="bento-card" data-reveal>
+        <div class="b-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+        <h4>多会话并行</h4>
+        <p>同一项目中启动多个 agent，同时推进不同任务，互不阻塞。</p>
+        <div class="mini-term">
+          <div><span class="c">#1</span> <span class="g">✓</span> 速率限制已实现</div>
+          <div><span class="c">#2</span> <span class="g">✓</span> 迁移已生成</div>
+          <div><span class="c">#3</span> <span class="g">…</span> 正在重构路由</div>
+        </div>
+      </div>
+      <div class="bento-card" data-reveal style="--rd:.08s">
+        <div class="b-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
+        <h4>任何编辑器</h4>
+        <p>终端 TUI、桌面应用、VS Code / JetBrains 扩展，无缝切换。</p>
+        <div class="badge-row">
+          <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>VS Code 扩展</span>
+          <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/></svg>JetBrains 插件</span>
+        </div>
+      </div>
+      <div class="bento-card" data-reveal style="--rd:.16s">
+        <div class="b-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+        <h4>隐私优先</h4>
+        <p>不存储代码或上下文数据，离线可用，数据完全由你掌控。</p>
+        <div class="dark-cell">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          零存储
+          <span class="muted">数据永不上传</span>
+        </div>
+      </div>
+      <div class="bento-card span2" data-reveal style="--rd:.1s">
+        <div class="b-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg></div>
+        <h4>订阅复用</h4>
+        <p>已有 ChatGPT Plus / Pro 或 GitHub Copilot？登录即可直接使用，无需重复付费。</p>
+        <div class="badge-row" style="flex-direction:row;flex-wrap:wrap">
+          <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>GitHub Copilot 已连接</span>
+          <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>ChatGPT Plus / Pro 已连接</span>
+        </div>
+      </div>
+      <div class="bento-card" data-reveal style="--rd:.18s">
+        <div class="b-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/><path d="M9 3l3 6 3-6"/></svg></div>
+        <h4>Slash 命令</h4>
+        <p>常用操作一键直达：切换模型、拆解任务、分享会话。</p>
+        <div class="keys">
+          <code>/model</code><code>/todo</code><code>/share</code><code>/agent</code>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 横向工作流（滚动驱动） -->
+<section class="h-section" id="workflow">
+  <div class="h-wrap">
+    <div class="h-pin">
+      <div class="h-head">
+        <span class="section-label" data-reveal>工作流</span>
+        <h2 class="section-h2" data-mask data-reveal><span>一条命令，走完全程。</span></h2>
+        <p class="section-sub" data-reveal>从理解项目到验证交付，全部发生在终端里。四个阶段，一气呵成。</p>
+      </div>
+      <div class="h-track" id="hTrack">
+        <div class="h-card">
+          <span class="hc-num">01 / INIT</span>
+          <h3>/init</h3>
+          <p>扫描目录结构，加载 LSP 索引，把整个仓库变成可推理的上下文。</p>
+          <div class="hc-term">
+            <div><span class="dim">$</span> opencode /init</div>
+            <div><span class="ok">✓</span> <span class="dim">3,412 symbols indexed</span></div>
+          </div>
+        </div>
+        <div class="h-card">
+          <span class="hc-num">02 / PLAN</span>
+          <h3>/plan</h3>
+          <p>技术选型、依赖分析、风险清单，先想清楚，再动手。</p>
+          <div class="hc-term">
+            <div><span class="dim">$</span> opencode /plan</div>
+            <div><span class="ok">✓</span> <span class="dim">6 步计划已生成</span></div>
+          </div>
+        </div>
+        <div class="h-card">
+          <span class="hc-num">03 / CODE</span>
+          <h3>/code</h3>
+          <p>生成代码、更新类型与文档，多文件改动一次完成。</p>
+          <div class="hc-term">
+            <div><span class="dim">$</span> opencode /code</div>
+            <div><span class="ok">✓</span> <span class="dim">12 files changed</span></div>
+          </div>
+        </div>
+        <div class="h-card">
+          <span class="hc-num">04 / VERIFY</span>
+          <h3>/verify</h3>
+          <p>运行测试、修复失败、自动提交，直接推到 CI。</p>
+          <div class="hc-term">
+            <div><span class="dim">$</span> opencode /verify</div>
+            <div><span class="ok">✓</span> <span class="dim">42 tests passed</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="h-progress" data-reveal aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+</section>
+
+<!-- Stats -->
+<section class="section section-dark" id="stats">
+  <div class="max-w mx-auto px-gutter" style="text-align:center">
+    <h2 class="section-h2" data-mask data-reveal><span>社区驱动，全力向前。</span></h2>
+    <p class="section-sub" style="margin:0 auto 56px" data-reveal>每一个数字背后都是真实的开发者信任。</p>
+    <div class="stats-row">
+      <div class="stat-item" data-reveal>
+        <div class="stat-num"><span data-count="160">0</span>K+</div>
+        <div class="stat-label">GitHub Stars</div>
+      </div>
+      <div class="stat-item" data-reveal style="--rd:.08s">
+        <div class="stat-num"><span data-count="900">0</span>+</div>
+        <div class="stat-label">Contributors</div>
+      </div>
+      <div class="stat-item" data-reveal style="--rd:.16s">
+        <div class="stat-num"><span data-count="7.5" data-decimal="true">0</span>M</div>
+        <div class="stat-label">Monthly Developers</div>
+      </div>
+      <div class="stat-item" data-reveal style="--rd:.24s">
+        <div class="stat-num"><span data-count="13000" data-comma="true">0</span>+</div>
+        <div class="stat-label">Commits</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Steps -->
+<section class="section">
+  <div class="max-w mx-auto px-gutter section-header-center">
+    <h2 class="section-h2" data-mask data-reveal><span>三步上手。</span></h2>
+    <p class="section-sub" data-reveal>从安装到交付，不超过五分钟。</p>
+  </div>
+  <div class="max-w mx-auto px-gutter">
+    <div class="steps">
+      <div class="step" data-reveal>
+        <span class="step-num">01</span>
+        <h3>安装</h3>
+        <p>在终端运行 <code>curl -fsSL https://opencode.ai/install | bash</code>，或直接下载桌面版应用。</p>
+      </div>
+      <div class="step" data-reveal style="--rd:.1s">
+        <span class="step-num">02</span>
+        <h3>连接</h3>
+        <p>内置免费模型开箱即用，也可登录接入 Claude、GPT 或你已有的 Copilot 订阅。</p>
+      </div>
+      <div class="step" data-reveal style="--rd:.2s">
+        <span class="step-num">03</span>
+        <h3>交付</h3>
+        <p>用自然语言描述任务，Agent 自动读写代码、运行测试并提交变更。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Testimonials -->
+<section class="section section-dark">
+  <div class="max-w mx-auto px-gutter section-header-center">
+    <h2 class="section-h2" data-mask data-reveal><span>来自社区的声音。</span></h2>
+    <p class="section-sub" data-reveal>开发者用真实的工作流投票。</p>
+  </div>
+  <div class="max-w mx-auto px-gutter">
+    <div class="quotes">
+      <!-- 示例评价，可替换为真实用户反馈 -->
+      <div class="quote" data-reveal>
+        <span class="q-mark" aria-hidden="true">"</span>
+        <p>一句「加个分页参数」，它就把接口、类型、测试全都补齐了。我现在大部分代码都长在对话里。</p>
+        <div class="who">王亦辰 · 全栈工程师</div>
+      </div>
+      <div class="quote" data-reveal style="--rd:.1s">
+        <span class="q-mark" aria-hidden="true">"</span>
+        <p>在客户现场也能放心打开。代码不出本机，这让我们敢把它带进最敏感的环境。</p>
+        <div class="who">Sarah Chen · 安全顾问</div>
+      </div>
+      <div class="quote" data-reveal style="--rd:.2s">
+        <span class="q-mark" aria-hidden="true">"</span>
+        <p>多会话并行的时候，就像同时有三个结对编程的伙伴。VS Code 里写完，终端里继续调。</p>
+        <div class="who">林泽宇 · 独立开发者</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Privacy Dark Strip -->
+<section class="dark-strip" id="privacy">
+  <div class="max-w mx-auto px-gutter split reverse">
+    <div class="text-col" data-reveal>
+      <span class="section-label">隐私</span>
+      <h2 class="section-h2" data-mask style="color:#f5f5f7"><span>你的代码，<br/>只属于你。</span></h2>
+      <p class="section-sub">零存储架构：没有任何代码或上下文离开你的设备，即使在完全离线的环境中也能正常运行。</p>
+      <div style="margin-top:28px">
+        <a href="/docs/enterprise" class="btn-outline">了解企业版</a>
+      </div>
+    </div>
+    <div class="vis-col" data-reveal style="--rd:.12s">
+      <div class="privacy-vis">
+        <div class="pv-grid-bg"></div>
+        <div class="stream"></div><div class="stream s2"></div><div class="stream s3"></div>
+        <span class="glyph g1" aria-hidden="true">{ }</span>
+        <span class="glyph g2" aria-hidden="true">&lt; / &gt;</span>
+        <span class="glyph g3" aria-hidden="true">( )</span>
+        <div class="pv-inner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M9 12l2 2 4-4" stroke-width="1.8"/>
+          </svg>
+          <div class="pv-title">端到端安全</div>
+          <div class="pv-sub">数据永不上传 · 模型本地调用 · 离线可用</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Ecosystem -->
+<section class="section">
+  <div class="max-w mx-auto px-gutter section-header-center">
+    <h2 class="section-h2" data-mask data-reveal><span>生态全覆盖。</span></h2>
+    <p class="section-sub" data-reveal>75+ 模型供应商 · 三大平台 · 一个工作流。</p>
+  </div>
+  <div class="max-w mx-auto px-gutter">
+    <div class="eco-grid">
+      <div class="eco-card" data-reveal>
+        <div class="eco-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg></div>
+        <h4>Claude</h4><p>Anthropic 旗舰推理</p>
+      </div>
+      <div class="eco-card" data-reveal style="--rd:.05s">
+        <div class="eco-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></div>
+        <h4>GPT</h4><p>OpenAI 全系列支持</p>
+      </div>
+      <div class="eco-card" data-reveal style="--rd:.1s">
+        <div class="eco-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M12 6a6 6 0 100 12 6 6 0 000-12z"/></svg></div>
+        <h4>Gemini</h4><p>Google 多模态模型</p>
+      </div>
+      <div class="eco-card" data-reveal style="--rd:.15s">
+        <div class="eco-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></div>
+        <h4>DeepSeek</h4><p>开源推理模型</p>
+      </div>
+      <div class="eco-card" data-reveal>
+        <div class="eco-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 17h14v-4a7 7 0 00-14 0v4z"/><path d="M5 17a3 3 0 01-3 3M19 17a3 3 0 013 3"/><path d="M8 21a2 2 0 002 2h4a2 2 0 002-2"/></svg></div>
+        <h4>Llama</h4><p>本地部署首选</p>
+      </div>
+      <div class="eco-card" data-reveal style="--rd:.05s">
+        <div class="eco-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
+        <h4>VS Code</h4><p>一键安装扩展</p>
+      </div>
+      <div class="eco-card" data-reveal style="--rd:.1s">
+        <div class="eco-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></div>
+        <h4>JetBrains</h4><p>全系 IDE 支持</p>
+      </div>
+      <div class="eco-card" data-reveal style="--rd:.15s">
+        <div class="eco-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h16"/></svg></div>
+        <h4>Terminal</h4><p>原生 TUI 体验</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 巨型动能字体 -->
+<div class="kinetic" aria-hidden="true">
+  <div class="kinetic-track">
+    <span class="kitem">OPENCODE</span><span class="kitem grad">AI AGENT</span><span class="kitem">让代码思考</span><span class="kitem grad">CODE AT THOUGHT SPEED</span>
+    <span class="kitem">OPENCODE</span><span class="kitem grad">AI AGENT</span><span class="kitem">让代码思考</span><span class="kitem grad">CODE AT THOUGHT SPEED</span>
+  </div>
+  <div class="kinetic-track rev">
+    <span class="kitem grad">TERMINAL FIRST</span><span class="kitem">OPEN SOURCE</span><span class="kitem grad">PRIVACY BY DESIGN</span><span class="kitem">75+ PROVIDERS</span>
+    <span class="kitem grad">TERMINAL FIRST</span><span class="kitem">OPEN SOURCE</span><span class="kitem grad">PRIVACY BY DESIGN</span><span class="kitem">75+ PROVIDERS</span>
+  </div>
+</div>
+
+<!-- Zen -->
+<section class="section section-dark">
+  <div class="max-w mx-auto px-gutter zen-grid">
+    <div class="zen-copy" data-reveal>
+      <span class="section-label">Zen</span>
+      <h2 class="section-h2" data-mask><span>精选可靠的<br/>编码模型。</span></h2>
+      <p class="section-sub">Zen 提供 OpenCode 亲自测试并按真实编码任务基准验证过的模型组合，省去跨供应商反复试错。</p>
+      <ul class="check-list">
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>按真实编码任务实测与基准打分</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>多供应商自动路由与故障转移</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>团队共享同一套模型配置</span></li>
+      </ul>
+      <div style="margin-top:28px">
+        <a href="/zen" class="btn-outline">了解 Zen</a>
+      </div>
+    </div>
+    <div class="zen-vis" data-reveal style="--rd:.15s">
+      <div class="zv-title"><span class="live" aria-hidden="true"></span>zen · model router</div>
+      <div class="zv-row"><span class="zv-check">✓</span><span class="zv-name">claude-sonnet-4</span><span class="zv-prov">Anthropic</span><span class="zv-bench">基准 A+</span></div>
+      <div class="zv-row"><span class="zv-check">✓</span><span class="zv-name">gpt-4.1</span><span class="zv-prov">OpenAI</span><span class="zv-bench">基准 A</span></div>
+      <div class="zv-row"><span class="zv-check">✓</span><span class="zv-name">deepseek-v4-pro</span><span class="zv-prov">DeepSeek</span><span class="zv-bench">基准 A</span></div>
+      <div class="zv-row"><span class="zv-check">✓</span><span class="zv-name">llama-4-maverick</span><span class="zv-prov">Meta 本地</span><span class="zv-bench">基准 B+</span></div>
+      <div class="zv-live"><span class="lv-ok" id="zvLiveText">router → claude-sonnet-4 · ok</span><span class="t-cursor"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="section cta" style="padding:160px 0">
+  <div class="cta-bg" aria-hidden="true"></div>
+  <div class="max-w mx-auto px-gutter" style="position:relative">
+    <h2 data-mask data-reveal><span>Ready to ship?</span></h2>
+    <p data-reveal>免费、开源、即刻开始。</p>
+    <div class="hero-actions" style="justify-content:center" data-reveal>
+      <a href="/download" class="btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 14v-4h-2v4H9l3 4 3-4h-2z"/></svg>
+        免费下载
+      </a>
+      <a href="https://github.com/anomalyco/opencode" class="btn-outline" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+        Star on GitHub
+      </a>
+    </div>
+    <div style="margin-top:32px" data-reveal>
+      <div class="install-pill" style="display:inline-flex">
+        <span class="ilabel">npm</span>
+        <span class="icmd">npx opencode@latest</span>
+        <button class="icopy" data-copy="npx opencode@latest" aria-label="复制 npm 安装命令">复制</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="section" id="faq">
+  <div class="max-w mx-auto px-gutter section-header-center">
+    <h2 class="section-h2" data-mask data-reveal><span>常见问题。</span></h2>
+  </div>
+  <div class="max-w mx-auto px-gutter faq">
+    <div class="faq-item" data-reveal>
+      <button class="faq-q" aria-expanded="false"><span>OpenCode 是什么？</span><span class="faq-arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></button>
+      <div class="faq-ans"><div class="faq-ans-inner"><p>开源的 AI 编程代理，在终端、IDE 或桌面应用中帮你写代码。内置免费模型，也支持接入 Claude、GPT、Gemini 等。</p></div></div>
+    </div>
+    <div class="faq-item" data-reveal>
+      <button class="faq-q" aria-expanded="false"><span>如何开始使用？</span><span class="faq-arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></button>
+      <div class="faq-ans"><div class="faq-ans-inner"><p>运行 <code>curl -fsSL https://opencode.ai/install | bash</code>，或从官网下载桌面版。无需注册，内置模型开箱即用。</p></div></div>
+    </div>
+    <div class="faq-item" data-reveal>
+      <button class="faq-q" aria-expanded="false"><span>需要单独购买 AI 订阅吗？</span><span class="faq-arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></button>
+      <div class="faq-ans"><div class="faq-ans-inner"><p>不需要。内置模型完全免费可用。</p></div></div>
+    </div>
+    <div class="faq-item" data-reveal>
+      <button class="faq-q" aria-expanded="false"><span>可以用我已有的 AI 订阅吗？</span><span class="faq-arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></button>
+      <div class="faq-ans"><div class="faq-ans-inner"><p>可以。登录 GitHub 使用 Copilot，或登录 OpenAI 使用 ChatGPT Plus / Pro，现有订阅直接接入。</p></div></div>
+    </div>
+    <div class="faq-item" data-reveal>
+      <button class="faq-q" aria-expanded="false"><span>只能在终端里使用吗？</span><span class="faq-arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></button>
+      <div class="faq-ans"><div class="faq-ans-inner"><p>不止。桌面应用与 VS Code / JetBrains 扩展提供同样完整的能力。</p></div></div>
+    </div>
+    <div class="faq-item" data-reveal>
+      <button class="faq-q" aria-expanded="false"><span>OpenCode 收费吗？</span><span class="faq-arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></button>
+      <div class="faq-ans"><div class="faq-ans-inner"><p>对个人开发者完全免费。团队与企业功能请参考定价页面。</p></div></div>
+    </div>
+    <div class="faq-item" data-reveal>
+      <button class="faq-q" aria-expanded="false"><span>数据和隐私如何保障？</span><span class="faq-arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></button>
+      <div class="faq-ans"><div class="faq-ans-inner"><p>零存储架构：任何代码或上下文都不离开你的设备，可在完全离线的隐私敏感环境中运行。</p></div></div>
+    </div>
+    <div class="faq-item" data-reveal>
+      <button class="faq-q" aria-expanded="false"><span>OpenCode 是开源的吗？</span><span class="faq-arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></button>
+      <div class="faq-ans"><div class="faq-ans-inner"><p>是的，完全开源。你可以在 GitHub 查看源代码、贡献代码、提交 issue 或参与社区讨论。</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="footer">
+  <div class="footer-grid">
+    <div>
+      <div class="footer-brand">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M6 18V6h4v12H6ZM10 6h4v12h-4V6ZM14 6h4v12h-4V6ZM2 6h4v12H2V6ZM18 6h4v12h-4V6Z" fill="currentColor" opacity=".7"/><path d="M2 4h20v2H2V4ZM2 18h20v2H2v-2Z" fill="currentColor" opacity=".5"/></svg>
+        OpenCode
+      </div>
+      <p>The open source AI coding agent.</p>
+      <a class="gh-badge" href="https://github.com/anomalyco/opencode" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+        Star · <span class="star">★</span> 160K
+      </a>
+    </div>
+    <div><h5>产品</h5><ul><li><a href="/download">下载</a></li><li><a href="/docs">文档</a></li><li><a href="/zen">Zen</a></li><li><a href="/enterprise">企业版</a></li></ul></div>
+    <div><h5>社区</h5><ul><li><a href="https://github.com/anomalyco/opencode" target="_blank" rel="noopener">GitHub</a></li><li><a href="/discord">Discord</a></li><li><a href="https://x.com/opencode" target="_blank" rel="noopener">X (Twitter)</a></li><li><a href="/changelog">更新日志</a></li></ul></div>
+    <div><h5>法律</h5><ul><li><a href="/legal/privacy-policy">隐私政策</a></li><li><a href="/legal/terms-of-service">服务条款</a></li><li><a href="/brand">品牌指南</a></li></ul></div>
+  </div>
+  <div class="footer-bottom">
+    <span>&copy; 2026 Anomaly. All rights reserved.</span>
+    <span style="display:flex;gap:20px"><a href="https://github.com/anomalyco/opencode" target="_blank" rel="noopener">GitHub</a><a href="/legal/privacy-policy">Privacy</a><a href="/legal/terms-of-service">Terms</a></span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var boot = document.getElementById('boot');
+  var bootLines = document.getElementById('bootLines');
+
+  // ---------- Boot 开机序列 ----------
+  function finishBoot(){
+    if (!boot || boot.classList.contains('hidden')) return;
+    document.documentElement.classList.add('ready');
+    boot.classList.add('exit');
+    setTimeout(function(){ boot.classList.add('hidden'); }, 800);
+  }
+  if (reduce || !boot) {
+    document.documentElement.classList.add('ready');
+    if (boot) boot.classList.add('hidden');
+  } else {
+    var bootScript = [
+      ['$', 'opencode --boot', ''],
+      ['', 'OPENCODE v0.9.2 · agent runtime', '[OK]'],
+      ['', 'LSP: typescript · python · rust · go', '[OK]'],
+      ['', 'provider: claude-sonnet-4-20250514', '[OK]'],
+      ['', 'ready.', '']
+    ];
+    var bi = 0;
+    function addBootLine(){
+      if (bi >= bootScript.length) { setTimeout(finishBoot, 350); return; }
+      var s = bootScript[bi++];
+      var line = document.createElement('div');
+      line.className = 'bl-line';
+      line.innerHTML = (s[0] ? '<span class="bl-p">' + s[0] + '</span> ' : '') + '<span class="bl-dim">' + s[1] + '</span>' + (s[2] ? ' <span class="bl-ok">' + s[2] + '</span>' : '');
+      bootLines.appendChild(line);
+      requestAnimationFrame(function(){ line.classList.add('shown'); });
+      setTimeout(addBootLine, 300);
+    }
+    addBootLine();
+    boot.addEventListener('click', finishBoot);
+  }
+
+  // ---------- 导航 ----------
+  var nav = document.querySelector('.nav');
+  if (nav) {
+    var sentinel = document.createElement('div');
+    sentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none';
+    document.body.appendChild(sentinel);
+    new IntersectionObserver(function(es){
+      es.forEach(function(e){ nav.classList.toggle('scrolled', !e.isIntersecting); });
+    },{ threshold: 0 }).observe(sentinel);
+  }
+  var navToggle = document.getElementById('navToggle');
+  var navLinks = document.getElementById('navLinks');
+  if (navToggle && navLinks) {
+    navToggle.addEventListener('click', function(){
+      var open = navLinks.classList.toggle('m-open');
+      navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      navToggle.setAttribute('aria-label', open ? '关闭菜单' : '打开菜单');
+    });
+    navLinks.addEventListener('click', function(e){
+      if (e.target.closest('a')) navLinks.classList.remove('m-open');
+    });
+  }
+
+  // ---------- 滚动入场（IO） ----------
+  var revealIO = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if (e.isIntersecting) { e.target.classList.add('in'); revealIO.unobserve(e.target); }
+    });
+  },{ threshold: 0.12, rootMargin: '0px 0px -36px 0px' });
+  document.querySelectorAll('[data-reveal],[data-mask]').forEach(function(el){ revealIO.observe(el); });
+
+  // ---------- 数字滚动 ----------
+  function easeOut(x){ return 1 - Math.pow(1 - x, 3); }
+  function countUp(el){
+    var target = parseFloat(el.dataset.count);
+    var dec = el.dataset.decimal === 'true';
+    var comma = el.dataset.comma === 'true';
+    if (reduce) { el.textContent = comma ? target.toLocaleString('en-US') : dec ? target.toFixed(1) : Math.round(target); return; }
+    var dur = 1600, t0 = null;
+    function tick(t){
+      if (t0 === null) t0 = t;
+      var p = Math.min((t - t0) / dur, 1);
+      var v = target * easeOut(p);
+      el.textContent = comma ? Math.round(v).toLocaleString('en-US') : dec ? v.toFixed(1) : Math.round(v);
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+  var countIO = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if (e.isIntersecting) { countUp(e.target); countIO.unobserve(e.target); }
+    });
+  },{ threshold: 0.4 });
+  document.querySelectorAll('[data-count]').forEach(function(el){ countIO.observe(el); });
+
+  // ---------- Hero 终端循环打字 ----------
+  var termBody = document.getElementById('heroTermBody');
+  if (termBody && !reduce) {
+    var seqLines = termBody.querySelectorAll('.t-seq');
+    var typedSpans = termBody.querySelectorAll('[data-typed]');
+    var termTimers = [];
+    function clearTermTimers(){ termTimers.forEach(clearTimeout); termTimers = []; }
+    function show(i){ return function(){ seqLines[i].classList.add('shown'); }; }
+    function type(i, txt){ return function(){
+      var sp = typedSpans[i], n = 0;
+      (function ty(){
+        sp.textContent = txt.slice(0, n);
+        n++;
+        if (n <= txt.length) termTimers.push(setTimeout(ty, 60));
+      })();
+    }; }
+    function resetTerm(){
+      clearTermTimers();
+      seqLines.forEach(function(l){ l.classList.remove('shown'); });
+      typedSpans.forEach(function(s){ s.textContent = ''; });
+    }
+    function runSeq(){
+      resetTerm();
+      var tl = [
+        [0, show(0)], [700, show(1)], [1200, show(2)], [1600, show(3)],
+        [1800, type(0, '为这个 Express API 添加认证中间件')],
+        [3000, show(4)], [3300, show(5)], [3600, show(6)], [3900, show(7)], [4200, show(8)],
+        [4400, show(9)], [4500, type(1, '运行测试并提交变更')],
+        [5400, show(10)], [9600, runSeq]
+      ];
+      tl.forEach(function(s){ termTimers.push(setTimeout(s[1], s[0])); });
+    }
+    var termIO = new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if (e.isIntersecting) runSeq();
+        else resetTerm();
+      });
+    },{ threshold: 0.25 });
+    termIO.observe(termBody);
+  }
+
+  // ---------- Zen 实时路由行 ----------
+  var zv = document.getElementById('zvLiveText');
+  if (zv && !reduce) {
+    var zvMsgs = [
+      'router → claude-sonnet-4 · ok',
+      'router → gpt-4.1 · ok',
+      'router → deepseek-v4-pro · ok',
+      'failover: claude → gpt-4.1 · ok'
+    ];
+    var zi = 0, zvTimer = null;
+    function zvTick(){
+      zv.textContent = zvMsgs[zi];
+      zi = (zi + 1) % zvMsgs.length;
+      zvTimer = setTimeout(zvTick, 2400);
+    }
+    var zvIO = new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if (e.isIntersecting) { if (!zvTimer) zvTick(); }
+        else { clearTimeout(zvTimer); zvTimer = null; }
+      });
+    },{ threshold: 0.3 });
+    zvIO.observe(zv);
+  }
+
+  // ---------- 横向工作流（滚动驱动平移） ----------
+  var hWrap = document.querySelector('.h-wrap');
+  var hPin = document.querySelector('.h-pin');
+  var hTrack = document.getElementById('hTrack');
+  if (hWrap && hPin && hTrack) {
+    var supportsTimeline = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('animation-timeline: scroll(root)');
+    function calcH(){
+      if (!supportsTimeline) return;
+      var s = hWrap.getBoundingClientRect().top + window.scrollY;
+      var dur = hWrap.offsetHeight - window.innerHeight;
+      hTrack.style.setProperty('--h-s', s + 'px');
+      hTrack.style.setProperty('--h-e', (s + dur) + 'px');
+      hTrack.style.setProperty('--h-dx', -(hTrack.scrollWidth - hPin.clientWidth) + 'px');
+      hTrack.classList.add('h-pan');
+      hPin.classList.add('h-pan');
+    }
+    calcH();
+    window.addEventListener('resize', calcH);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(calcH);
+  }
+
+  // ---------- 复制按钮 ----------
+  document.querySelectorAll('[data-copy]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      navigator.clipboard.writeText(btn.dataset.copy).then(function(){
+        btn.textContent = '已复制';
+        btn.classList.add('copied');
+        setTimeout(function(){ btn.textContent = '复制'; btn.classList.remove('copied'); }, 1800);
+      });
+    });
+  });
+
+  // ---------- FAQ ----------
+  document.querySelectorAll('.faq-q').forEach(function(q){
+    q.addEventListener('click', function(){
+      var open = q.parentElement.classList.toggle('open');
+      q.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  });
+
+  // ---------- Hero 神经网络 Canvas ----------
+  var canvas = document.getElementById('heroNet');
+  if (canvas && !reduce) {
+    var ctx = canvas.getContext('2d');
+    var pts = [], w, h, raf = null, running = false;
+    var mouse = { x: -9999, y: -9999 };
+    var N = window.innerWidth < 768 ? 34 : 64;
+    var LINK = 120, MOUSE_R = 150;
+    var accent = '0,102,255';
+    function readAccent(){
+      var v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      var m = v.match(/(\d+),\s*(\d+),\s*(\d+)/);
+      accent = m ? m[1] + ',' + m[2] + ',' + m[3] : '0,102,255';
+    }
+    readAccent();
+    function resize(){
+      var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      w = canvas.offsetWidth; h = canvas.offsetHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function seed(){
+      pts = [];
+      for (var i = 0; i < N; i++) {
+        pts.push({
+          x: Math.random() * w, y: Math.random() * h,
+          vx: (Math.random() - .5) * .35, vy: (Math.random() - .5) * .35,
+          r: Math.random() * 1.6 + .6
+        });
+      }
+    }
+    function frame(){
+      if (!running) return;
+      ctx.clearRect(0, 0, w, h);
+      var i, j, p, q, dx, dy, d;
+      for (i = 0; i < N; i++) {
+        p = pts[i];
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < -20) p.x = w + 20; if (p.x > w + 20) p.x = -20;
+        if (p.y < -20) p.y = h + 20; if (p.y > h + 20) p.y = -20;
+        dx = p.x - mouse.x; dy = p.y - mouse.y; d = dx * dx + dy * dy;
+        if (d < MOUSE_R * MOUSE_R) {
+          var f = (1 - Math.sqrt(d) / MOUSE_R) * .6;
+          p.x += dx * f; p.y += dy * f;
+        }
+      }
+      for (i = 0; i < N; i++) {
+        p = pts[i];
+        for (j = i + 1; j < N; j++) {
+          q = pts[j];
+          dx = p.x - q.x; dy = p.y - q.y; d = dx * dx + dy * dy;
+          if (d < LINK * LINK) {
+            var a = (1 - Math.sqrt(d) / LINK) * .32;
+            ctx.strokeStyle = 'rgba(' + accent + ',' + a + ')';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+          }
+        }
+      }
+      for (i = 0; i < N; i++) {
+        p = pts[i];
+        ctx.fillStyle = 'rgba(' + accent + ',.55)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function start(){ if (running) return; running = true; raf = requestAnimationFrame(frame); }
+    function stop(){ running = false; if (raf) cancelAnimationFrame(raf); raf = null; }
+    resize(); seed(); start();
+    window.addEventListener('resize', function(){ resize(); seed(); });
+    var netIO = new IntersectionObserver(function(es){
+      es.forEach(function(e){ e.isIntersecting ? start() : stop(); });
+    },{ threshold: 0.05 });
+    netIO.observe(canvas);
+    document.addEventListener('visibilitychange', function(){ document.hidden ? stop() : start(); });
+    if (window.matchMedia && window.matchMedia('(hover:hover)').matches) {
+      var hero = document.querySelector('.hero');
+      var spot = document.querySelector('.spot');
+      var sx = -999, sy = -999, rafSpot = null;
+      hero.addEventListener('mousemove', function(e){
+        sx = e.clientX - 320; sy = e.clientY - 320;
+        if (!rafSpot) {
+          rafSpot = requestAnimationFrame(function(){
+            if (spot) spot.style.transform = 'translate3d(' + sx + 'px,' + sy + 'px,0)';
+            rafSpot = null;
+          });
+        }
+        mouse.x = e.clientX; mouse.y = e.clientY;
+      });
+      hero.addEventListener('mouseleave', function(){ mouse.x = -9999; mouse.y = -9999; });
+    }
+    if (window.matchMedia) {
+      var schemeMQ = window.matchMedia('(prefers-color-scheme: dark)');
+      var onScheme = function(){ readAccent(); };
+      if (schemeMQ.addEventListener) schemeMQ.addEventListener('change', onScheme);
+    }
+  }
+})();
+</script>
+</body>
+</html>
